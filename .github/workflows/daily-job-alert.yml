@@ -108,9 +108,14 @@ jobs:
           JOB_ALERT_HOME: .job-alert
         run: python job_alert.py run
 
-      - name: Save job history
+      - name: Show scanner and notification logs
         if: always()
-        uses: actions/cache/save@v4
-        with:
-          path: .job-alert
-          key: job-alert-state-${{ runner.os }}-${{ github.run_id }}
+        env:
+          JOB_ALERT_HOME: .job-alert
+        run: |
+          if [ -f ".job-alert/log.txt" ]; then
+            echo "===== Latest job scanner and notification logs ====="
+            tail -n 300 ".job-alert/log.txt"
+          else
+            echo "No scanner log file was created."
+          fi
