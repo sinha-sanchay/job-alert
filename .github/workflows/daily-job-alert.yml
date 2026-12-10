@@ -1,0 +1,114 @@
+name: Daily Job Alerts
+
+on:
+  schedule:
+    - cron: "30 2 * * *" # 8:00 AM Asia/Kolkata
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-job-alert
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Restore job history
+        uses: actions/cache@v4
+        with:
+          path: .job-alert
+          key: job-alert-state-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: |
+            job-alert-state-${{ runner.os }}-
+
+      - name: Prepare job-alert profile
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from pathlib import Path
+
+          targets = [
+              "Rubrik", "Cisco", "ServiceNow", "PayPal", "Microsoft", "Qualcomm",
+              "NetApp", "Amazon", "Google", "Adobe", "Databricks", "Confluent",
+              "Nutanix", "Red Hat", "HPE", "HubSpot", "3M", "InfraCloud",
+              "NVIDIA", "Snowflake", "Datadog", "Stripe", "Atlassian",
+              "Salesforce", "LinkedIn", "Uber", "Bloomberg", "Goldman Sachs",
+              "JPMorgan Chase", "Morgan Stanley", "Elastic", "Razorpay",
+              "Palantir", "Cloudflare", "GitLab", "HashiCorp", "Oracle", "SAP",
+              "Optum", "BT", "Wise", "Motorola Solutions", "Siemens",
+              "VMware", "OpenAI", "BMW", "Tesla", "SolarWinds"
+          ]
+
+          def norm(s):
+              return re.sub(r"[^a-z0-9]+", "", (s or "").lower())
+
+          directory = json.loads(Path("companies.json").read_text(encoding="utf-8"))
+          entries = directory.get("companies", [])
+          wanted = {norm(x) for x in targets}
+          selected = []
+          found = set()
+          for entry in entries:
+              names = [entry.get("name", "")] + entry.get("aliases", [])
+              if any(norm(n) in wanted for n in names):
+                  selected.append(entry)
+                  found.update(norm(n) for n in names)
+          missing = [name for name in targets if norm(name) not in found]
+          if not selected:
+              raise SystemExit("No target companies matched companies.json")
+
+          topic = os.environ.get("NTFY_TOPIC", "").strip()
+          cfg = {
+              "profile": {
+                  "roles": [
+                      "software engineer", "software developer", "backend engineer",
+                      "back end engineer", "java", "spring boot", "platform engineer",
+                      "cloud engineer", "aws", "devops", "site reliability", "sre",
+                      "ai engineer", "ml engineer", "machine learning", "genai",
+                      "llm", "python"
+                  ],
+                  "role_label": "Backend, Java, Cloud, AWS and AI engineering",
+                  "level": "fresher",
+                  "locations": ["india", "remote"],
+                  "college": "ITER, SOA University"
+              },
+              "companies": selected,
+              "check_every_minutes": 1440,
+              "notify": {
+                  "desktop": False,
+                  "ntfy_topic": topic,
+                  "telegram_bot_token": "",
+                  "telegram_chat_id": ""
+              }
+          }
+          Path(".job-alert").mkdir(exist_ok=True)
+          Path(".job-alert/config.json").write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+          print(f"Configured {len(selected)} target companies.")
+          if missing:
+              print("Not present in the current company directory (will need adding separately): " + ", ".join(missing))
+          if not topic:
+              print("WARNING: NTFY_TOPIC GitHub Secret is not set; phone notifications are disabled.")
+          PY
+
+      - name: Scan for newly posted matching jobs
+        run: python job_alert.py run
+
+      - name: Save job history
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .job-alert
+          key: job-alert-state-${{ runner.os }}-${{ github.run_id }}
