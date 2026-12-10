@@ -1351,20 +1351,33 @@ def cmd_run(args, cfg):
     if not cfg["companies"]:
         log("No companies to check. Run setup first.")
         return
+
     state = load_state()
     profile = cfg["profile"]
     found = 0
+    checked = 0
+    first_watch = 0
+    failed = []
+    unsupported = []
+
     for c in cfg["companies"]:
         if not company_urls(c):
+            unsupported.append(c["name"])
+            log(f"{c['name']}: not monitored automatically (no supported job-board URL)")
             continue
         try:
             _, new, first = check_company(c, profile, ALERT_MAX_AGE_DAYS, state, only_new=True)
+            checked += 1
         except (FetchError, ValueError) as e:
+            failed.append(c["name"])
             log(f"{c['name']}: couldn't check ({e})")
             continue
+
         if first:
-            log(f"{c['name']}: started watching. You'll be alerted about jobs posted from now on.")
+            first_watch += 1
+            log(f"{c['name']}: started watching. Existing jobs recorded; alerts will be sent for jobs found in later scans.")
             continue
+
         log(f"{c['name']}: {len(new)} new matching job(s)")
         if new:
             people = people_links(c["name"], profile)
@@ -1376,9 +1389,36 @@ def cmd_run(args, cfg):
             send_alerts(cfg, c["name"], new, people)
             found += len(new)
         save_state(state)
-    save_state(state)
-    return found
 
+    save_state(state)
+
+    summary_lines = [
+        f"Companies configured: {len(cfg['companies'])}",
+        f"Successfully checked: {checked}",
+        f"First-time baselines: {first_watch}",
+        f"Could not check: {len(failed)}",
+        f"Not monitored automatically: {len(unsupported)}",
+        f"New matching jobs: {found}",
+    ]
+    if failed:
+        summary_lines.append("Blocked/failed: " + ", ".join(failed[:12]))
+    if unsupported:
+        summary_lines.append("Unsupported boards: " + ", ".join(unsupported[:12]))
+
+    summary = "\n".join(summary_lines)
+    log("DAILY SUMMARY | " + " | ".join(summary_lines))
+    topic = (cfg.get("notify") or {}).get("ntfy_topic", "").strip()
+    if topic:
+        try:
+            notify_ntfy(topic, "Daily Job Alerts summary", summary,
+                        "https://github.com/sinha-sanchay/job-alert/actions")
+            log("ntfy: daily summary sent")
+        except Exception as e:
+            log(f"ntfy: daily summary failed ({e})")
+    else:
+        log("ntfy: daily summary skipped because no topic is configured")
+
+    return found
 
 def cmd_watch(args, cfg):
     mins = max(10, int(cfg.get("check_every_minutes", 30)))
