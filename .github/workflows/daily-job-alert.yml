@@ -35,7 +35,7 @@ jobs:
 
       - name: Prepare job-alert profile
         env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOPIC: ${{ secrets.JOB_ALERT }}
         run: |
           python - <<'PY'
           import json, os, re
