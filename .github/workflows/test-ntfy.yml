@@ -12,10 +12,10 @@ jobs:
     steps:
       - name: Send test notification
         env:
-          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          NTFY_TOPIC: ${{ secrets.JOB_ALERT }}
         run: |
           if [ -z "$NTFY_TOPIC" ]; then
-            echo "NTFY_TOPIC secret is missing."
+            echo "JOB_ALERT secret is missing."
             exit 1
           fi
           curl --fail --silent --show-error \
