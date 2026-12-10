@@ -104,6 +104,8 @@ jobs:
           PY
 
       - name: Scan for newly posted matching jobs
+        env:
+          JOB_ALERT_HOME: .job-alert
         run: python job_alert.py run
 
       - name: Save job history
