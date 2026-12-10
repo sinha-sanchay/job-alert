@@ -100,7 +100,7 @@ jobs:
           if missing:
               print("Not present in the current company directory (will need adding separately): " + ", ".join(missing))
           if not topic:
-              print("WARNING: NTFY_TOPIC GitHub Secret is not set; phone notifications are disabled.")
+              raise SystemExit("JOB_ALERT repository secret is missing; refusing to run without phone notifications.")
           PY
 
       - name: Scan for newly posted matching jobs
