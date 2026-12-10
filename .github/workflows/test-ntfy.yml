@@ -1,0 +1,26 @@
+name: Test ntfy notification
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-notification:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send test notification
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: |
+          if [ -z "$NTFY_TOPIC" ]; then
+            echo "NTFY_TOPIC secret is missing."
+            exit 1
+          fi
+          curl --fail --silent --show-error \
+            -H "Title: Job Alerts connection test" \
+            -H "Priority: default" \
+            -d "Success! GitHub Actions can send notifications to your ntfy topic. This is a test message." \
+            "https://ntfy.sh/$NTFY_TOPIC"
+          echo "Test notification sent to ntfy."
