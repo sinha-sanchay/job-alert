@@ -1108,6 +1108,7 @@ def notify_ntfy(topic, title, msg, url, actions=()):
     req = urllib.request.Request(f"https://ntfy.sh/{urllib.parse.quote(topic)}",
                                  data=msg.encode("utf-8"), headers=headers, method="POST")
     urllib.request.urlopen(req, timeout=TIMEOUT).read()
+    log("ntfy: notification sent")
 
 
 def notify_telegram(token, chat_id, text):
